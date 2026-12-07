@@ -19,10 +19,10 @@ classifiers = [
     "License :: OSI Approved :: Apache Software License"
 ]
 dependencies = [
-    "ovos-plugin-manager>=2.1.0,<3.0.0",
-    "ovos-bus-client<3.0.0",
+    "ovos-plugin-manager>=2.1.0",
+    "ovos-bus-client",
     "ovos-config",
-    "ovos-utils>=0.3.4,<1.0.0",
+    "ovos-utils>=0.3.4",
     "numpy",
     "faiss-cpu",
     "onnxruntime",
@@ -33,7 +33,7 @@ dependencies = [
 [project.optional-dependencies]
 test = [
     "pytest",
-    "ovoscope<1.0.0"
+    "ovoscope"
 ]
 
 [project.urls]
