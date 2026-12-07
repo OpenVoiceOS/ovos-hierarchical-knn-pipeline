@@ -35,6 +35,16 @@ test = [
     "pytest",
     "ovoscope"
 ]
+# the scripts in train/
+train = [
+    "pandas",
+    "pyarrow",
+    "scikit-learn",
+    "matplotlib",
+    "seaborn",
+    "faker",
+    "google-generativeai",
+]
 
 [project.urls]
 Homepage = "https://github.com/femelo/ovos-hierarchical-knn-pipeline"

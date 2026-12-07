@@ -97,5 +97,5 @@ python train/build_index.py \
 ## Training dependencies
 
 ```bash
-pip install -r train/requirements.txt
+uv pip install -e ".[train]"
 ```
