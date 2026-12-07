@@ -27,7 +27,7 @@ raw_intents.csv
 ## Training dependencies
 
 ```bash
-pip install -r train/requirements.txt
+uv pip install -e ".[train]"
 ```
 
 This installs extra packages needed only for training: `model2vec`, `transformers`, `huggingface_hub`, `faker`, `pandas`, `scikit-learn`, `google-generativeai`.
