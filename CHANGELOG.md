@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.4a1](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.4a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.3a2...0.0.4a1)
+
+**Merged pull requests:**
+
+- fix: no upper bound on our own packages [\#10](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/pull/10) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.3a2](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.3a2) (2026-07-31)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.3a1...0.0.3a2)
