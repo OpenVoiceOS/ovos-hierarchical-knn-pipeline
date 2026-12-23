@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.6a1](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.6a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.5a1...0.0.6a1)
+
+**Merged pull requests:**
+
+- fix: match intents with and without the .intent suffix [\#11](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/pull/11) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.5a1](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.5a1) (2026-12-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.4a1...0.0.5a1)
