@@ -156,9 +156,18 @@ class GraniteEncoder:
             sess_options=opts,
             providers=["CPUExecutionProvider"],
         )
-        self._tokenizer = Tokenizer.from_file(str(p / "tokenizer.json"))
-        self._tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")
-        self._tokenizer.enable_truncation(max_length=256)
+        tokenizer = Tokenizer.from_file(str(p / "tokenizer.json"))
+        if hasattr(tokenizer, "compile"):
+            # tokenizers 1.0: the settings are properties, and only the
+            # tokenizer that compile() returns can encode
+            from tokenizers import Padding, Truncation
+            tokenizer.padding = Padding(pad_id=0, pad_token="[PAD]")
+            tokenizer.truncation = Truncation(max_length=256)
+            tokenizer = tokenizer.compile()
+        else:
+            tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")
+            tokenizer.enable_truncation(max_length=256)
+        self._tokenizer = tokenizer
         self._batch_size = batch_size
         self._dim: int | None = None
 
