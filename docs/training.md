@@ -59,7 +59,7 @@ python train/preprocess_data.py \
 
 This script:
 - Converts dots to colons in labels (`ocp.play` becomes `ocp:play`)
-- Ensures labels follow the `domain:intent` format
+- Ensures labels follow the `domain:intent` format, without an `.intent` suffix
 - Replaces `{city}`, `{artist}`, `{number}`, and similar placeholders with realistic fake values using Faker
 - Adds an `entity` column listing the slot types found in each row
 

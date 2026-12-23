@@ -120,7 +120,7 @@ Minimum confidence for `match_low` (the `ovos-hierarchical-knn-pipeline-low` sta
 | Type | `list[string]` |
 | Default | `[]` |
 
-List of intent labels to suppress. The pipeline treats labels in this list as if they were not registered, so it skips them and considers the next best prediction.
+List of intent labels to suppress, with or without the `.intent` suffix. The pipeline treats labels in this list as if they were not registered, so it skips them and considers the next best prediction.
 
 Example: suppress the OCP play intent so the OCP pipeline stage always handles it.
 

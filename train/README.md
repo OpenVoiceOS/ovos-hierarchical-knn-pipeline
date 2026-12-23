@@ -14,7 +14,7 @@ preprocess_data.py  →  balance_dataset.py  →  encode_dataset.py  →  build_
 
 | Script | Description |
 |---|---|
-| `preprocess_data.py` | Cleans a raw intent CSV: normalises label format to `domain:intent.intent`, fills `{placeholder}` slots with locale-aware Faker values, and extracts an `entity` column listing the slot types found in each sentence. |
+| `preprocess_data.py` | Cleans a raw intent CSV: removes the `.intent` suffix from labels (`domain:intent`), fills `{placeholder}` slots with locale-aware Faker values, and extracts an `entity` column listing the slot types found in each sentence. |
 | `balance_dataset.py` | Balances the class distribution: caps very large classes via FAISS k-means, downsamples mid-tier classes, and augments micro-tier classes first with Faker slot-filling and then with Gemini LLM paraphrases (requires `GEMINI_API_KEY`). Outputs a Parquet file with pre-computed embeddings. |
 | `encode_dataset.py` | Encodes a CSV with the embedding model and saves as Parquet with `dim_0 … dim_N` columns. Feed the output directly to `build_index.py` to skip the encoding step at build time. |
 | `create_diverse_subset.py` | Selects the most semantically diverse sentences per label using a greedy farthest-point (maximin) algorithm in embedding space. Useful for producing a compact, high-quality training set from a large corpus. |

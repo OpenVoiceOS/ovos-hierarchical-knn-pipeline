@@ -132,6 +132,10 @@ The pipeline maintains an allowlist of registered intents that it updates in rea
 
 This means intents from skills that load after the pipeline starts become available immediately, and the pipeline blocks intents from unloaded skills immediately.
 
+### Intent names with and without `.intent`
+
+An index label and a registered intent are the same intent when they differ only in the `.intent` suffix. Some indexes and some versions of Padatious use the suffix and others do not, and every combination works. The match carries the name that the intent engine registered, because the skill listens to that name.
+
 ---
 
 ## File structure of a built index

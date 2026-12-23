@@ -50,11 +50,10 @@ def process_intent_dataset(input_path: str, output_path: str):
         print(f"Removed {removed_count} rows with empty sentence or label.")
 
     # ---------------------------------------------------------
-    # REQUIREMENT 1: Merge labels into a single ".intent" suffix
+    # REQUIREMENT 1: Remove the ".intent" suffix from every label
     # ---------------------------------------------------------
     def normalize_label(label: str) -> str:
-        base_label = re.sub(r'(\.intent)+$', '', str(label).strip())
-        return f"{base_label}.intent"
+        return re.sub(r'(\.intent)+$', '', str(label).strip())
 
     df['label'] = df['label'].apply(normalize_label)
 

@@ -210,6 +210,48 @@ class TestMatch(unittest.TestCase):
         self.assertEqual(results, [])
 
 
+class TestIntentSuffix(unittest.TestCase):
+    """An index label and a registered intent can each have ``.intent`` or not."""
+
+    def test_the_match_carries_the_registered_name(self):
+        for label in ("skill_a:my", "skill_a:my.intent"):
+            for registered in ("skill_a:my", "skill_a:my.intent"):
+                with self.subTest(label=label, registered=registered):
+                    p = _make_pipeline(intents=[registered])
+                    _setup_model(p, {label: 0.9, "skill_b:other.intent": 0.1})
+                    self.assertEqual(list(p._match("test")), [("skill_a", registered, 0.9)])
+
+    def test_special_labels_match_their_exact_spelling_only(self):
+        p = _make_pipeline(intents=[])
+        _setup_model(p, {"ocp:play.intent": 0.5, "common_query:common_query.intent": 0.3,
+                         "stop:stop.intent": 0.2})
+        self.assertEqual(list(p._match("test")), [])
+
+    def test_both_spellings_in_the_index_are_one_intent(self):
+        p = _make_pipeline(intents=["skill_a:my"])
+        _setup_model(p, {"skill_a:my": 0.5, "skill_a:my.intent": 0.25})
+        self.assertEqual(list(p._match("test")), [("skill_a", "skill_a:my", 0.75)])
+
+    def test_an_intent_named_like_the_suffix_keeps_its_name(self):
+        p = _make_pipeline(intents=["skill_a:my_intent"])
+        _setup_model(p, {"skill_a:my": 0.9})
+        self.assertEqual(list(p._match("test")), [])
+
+    def test_ignore_intents(self):
+        for ignored in ("skill_a:one", "skill_a:one.intent"):
+            for registered in ("skill_a:one", "skill_a:one.intent"):
+                with self.subTest(ignored=ignored, registered=registered):
+                    p = _make_pipeline(config={"index_dir": "/fake", "ignore_intents": [ignored]})
+                    p.bus.wait_for_response = MagicMock(return_value=Message(
+                        "intent.service.padatious.manifest",
+                        {"intents": [registered, "skill_b:two"]}))
+                    self.assertEqual(p._get_padatious_intents(), ["skill_b:two"])
+                    p.bus.wait_for_response.return_value = Message(
+                        "intent.service.adapt.manifest",
+                        {"intents": [{"name": registered}, {"name": "skill_b:two"}]})
+                    self.assertEqual(p._get_adapt_intents(), ["skill_b:two"])
+
+
 class TestNormalization(unittest.TestCase):
     def test_renormalize_true_sums_to_one(self):
         # Two registered intents; unregistered class prob is dropped
