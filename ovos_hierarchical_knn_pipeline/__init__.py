@@ -206,7 +206,8 @@ class HierarchicalKNNIntentPipeline(ConfidenceMatcherPipeline):
 
         special = self._allowed_special_labels(message)
         allowed = set(self.intents) | special
-        by_base = {_base_label(name): name for name in allowed}
+        # special labels match their exact spelling only
+        by_base = {_base_label(name): name for name in self.intents}
 
         # the match carries the registered name, which is the topic of the handler
         filtered: Dict[str, float] = {}

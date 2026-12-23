@@ -221,14 +221,11 @@ class TestIntentSuffix(unittest.TestCase):
                     _setup_model(p, {label: 0.9, "skill_b:other.intent": 0.1})
                     self.assertEqual(list(p._match("test")), [("skill_a", registered, 0.9)])
 
-    def test_special_labels(self):
+    def test_special_labels_match_their_exact_spelling_only(self):
         p = _make_pipeline(intents=[])
         _setup_model(p, {"ocp:play.intent": 0.5, "common_query:common_query.intent": 0.3,
                          "stop:stop.intent": 0.2})
-        self.assertEqual(list(p._match("test")), [
-            ("ovos.common_play", "ovos.common_play.play_search", 0.5),
-            ("common_query.openvoiceos", "common_query.question", 0.3),
-            ("stop.openvoiceos", "mycroft.stop", 0.2)])
+        self.assertEqual(list(p._match("test")), [])
 
     def test_both_spellings_in_the_index_are_one_intent(self):
         p = _make_pipeline(intents=["skill_a:my"])
