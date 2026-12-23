@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.5a1](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.5a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.4a1...0.0.5a1)
+
+**Merged pull requests:**
+
+- fix: load the Granite tokenizer with tokenizers 1.0 [\#12](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/pull/12) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.4a1](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.4a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.3a2...0.0.4a1)
