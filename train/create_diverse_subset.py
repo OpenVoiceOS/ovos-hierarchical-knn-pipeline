@@ -53,30 +53,30 @@ DEFAULT_MAX_PER_LABEL: int = 100
 # Data-driven overrides based on LLM Topology Analysis
 MACRO_INTENT_CAPS: dict[str, int] = {
     # Tier 1: The Sprawling Galaxies
-    "common_query:common_query.intent": 1000,
-    "ocp:play.intent": 1000,
-    "ovos-skill-wordnet.openvoiceos:definition.intent": 800,
-    "ovos-skill-wallpapers.openvoiceos:picture.about.intent": 800,
-    "ovos-skill-wallpapers.openvoiceos:wallpaper.about.intent": 800,
-    "ovos-skill-weather.openvoiceos:hourly_forecast.intent": 800,
+    "common_query:common_query": 1000,
+    "ocp:play": 1000,
+    "ovos-skill-wordnet.openvoiceos:definition": 800,
+    "ovos-skill-wallpapers.openvoiceos:picture.about": 800,
+    "ovos-skill-wallpapers.openvoiceos:wallpaper.about": 800,
+    "ovos-skill-weather.openvoiceos:hourly_forecast": 800,
 
     # Tier 2: The Multi-Modal Archipelagos
-    "ovos-skill-moviemaster.openvoiceos:movie.description.intent": 500,
-    "ovos-skill-moviemaster.openvoiceos:movie.information.intent": 500,
-    "ovos-skill-alerts.openvoiceos:missed_alerts.intent": 500,
-    "ovos-skill-dictation.openvoiceos:start_dictation.intent": 400,
-    "ovos-skill-dictation.openvoiceos:stop_dictation.intent": 400,
-    "ovos-skill-wikipedia.openvoiceos:wiki.intent": 400,
-    "ovos-skill-wordnet.openvoiceos:hyponym.intent": 300,
-    "ovos-skill-wikihow.openvoiceos:wikihow.intent": 300,
-    "ovos-skill-ddg.openvoiceos:search_duck.intent": 300,
+    "ovos-skill-moviemaster.openvoiceos:movie.description": 500,
+    "ovos-skill-moviemaster.openvoiceos:movie.information": 500,
+    "ovos-skill-alerts.openvoiceos:missed_alerts": 500,
+    "ovos-skill-dictation.openvoiceos:start_dictation": 400,
+    "ovos-skill-dictation.openvoiceos:stop_dictation": 400,
+    "ovos-skill-wikipedia.openvoiceos:wiki": 400,
+    "ovos-skill-wordnet.openvoiceos:hyponym": 300,
+    "ovos-skill-wikihow.openvoiceos:wikihow": 300,
+    "ovos-skill-ddg.openvoiceos:search_duck": 300,
 
     # Tier 3: Medium Sprawl / Noise
-    "ovos-skill-weather.openvoiceos:daily_forecast.intent": 250,
-    "ovos-skill-date-time.openvoiceos:what.time.is.it.intent": 250,
-    "ovos-skill-date-time.openvoiceos:what.time.will.it.be.intent": 250,
-    "ovos-skill-news.openvoiceos:news.intent": 250,
-    "ovos-skill-icanhazdadjokes.openvoiceos:joke.intent": 200,
+    "ovos-skill-weather.openvoiceos:daily_forecast": 250,
+    "ovos-skill-date-time.openvoiceos:what.time.is.it": 250,
+    "ovos-skill-date-time.openvoiceos:what.time.will.it.be": 250,
+    "ovos-skill-news.openvoiceos:news": 250,
+    "ovos-skill-icanhazdadjokes.openvoiceos:joke": 200,
 }
 
 # Labels with this many samples or fewer are never filtered.
@@ -340,6 +340,8 @@ def main() -> None:
     # Drop rows with missing text or labels
     df = df.dropna(subset=["sentence", "label"])
     df["sentence"] = df["sentence"].astype(str)
+    # the keys of MACRO_INTENT_CAPS have no ".intent"; a Parquet file can have it
+    df["label"] = df["label"].astype(str).str.removesuffix(".intent")
 
     if len(df) < before:
         logger.warning(f"  Dropped {before - len(df):,} rows with missing sentences")

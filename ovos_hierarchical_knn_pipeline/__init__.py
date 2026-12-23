@@ -24,6 +24,11 @@ _SPECIAL_LABEL_PIPELINES = {
 }
 
 
+def _base_label(label: str) -> str:
+    """The label without ``.intent``: an index and an intent engine can each have it or not."""
+    return label.removesuffix(".intent")
+
+
 class HierarchicalKNNIntentPipeline(ConfidenceMatcherPipeline):
     """
     OVOS intent pipeline backed by HierarchicalPairKNNClassifier.
@@ -123,19 +128,22 @@ class HierarchicalKNNIntentPipeline(ConfidenceMatcherPipeline):
                 f"HierarchicalKNN seeded {len(self.intents)} intents on startup"
             )
 
+    def _is_ignored(self, name: str) -> bool:
+        return _base_label(name) in {_base_label(i) for i in self.ignore_labels}
+
     def _get_adapt_intents(self, timeout: int = 1) -> List[str]:
         msg = Message("intent.service.adapt.manifest.get")
         res = self.bus.wait_for_response(msg, "intent.service.adapt.manifest", timeout=timeout)
         if not res:
             raise RuntimeError("Failed to retrieve intent names")
-        return [i["name"] for i in res.data["intents"] if i["name"] not in self.ignore_labels]
+        return [i["name"] for i in res.data["intents"] if not self._is_ignored(i["name"])]
 
     def _get_padatious_intents(self, timeout: int = 1) -> List[str]:
         msg = Message("intent.service.padatious.manifest.get")
         res = self.bus.wait_for_response(msg, "intent.service.padatious.manifest", timeout=timeout)
         if not res:
             raise RuntimeError("Failed to retrieve intent names")
-        return [i for i in res.data["intents"] if i not in self.ignore_labels]
+        return [i for i in res.data["intents"] if not self._is_ignored(i)]
 
     def _handle_sync_intents(self, message: Message) -> None:
         if self._syncing:
@@ -198,7 +206,14 @@ class HierarchicalKNNIntentPipeline(ConfidenceMatcherPipeline):
 
         special = self._allowed_special_labels(message)
         allowed = set(self.intents) | special
-        filtered = {k: v for k, v in probs_dict.items() if k and k in allowed}
+        by_base = {_base_label(name): name for name in allowed}
+
+        # the match carries the registered name, which is the topic of the handler
+        filtered: Dict[str, float] = {}
+        for label, prob in probs_dict.items():
+            name = label if label in allowed else by_base.get(_base_label(label))
+            if label and name:
+                filtered[name] = filtered.get(name, 0.0) + prob
 
         if not filtered:
             LOG.warning("No KNN predictions match registered intents")
