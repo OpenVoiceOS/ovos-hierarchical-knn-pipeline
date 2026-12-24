@@ -1,130 +1,61 @@
 # Encoders
+<!-- agent-hint
+covers: the three encoder classes, how the code selects one, their packages
+source: ovos_hierarchical_knn_pipeline/encoders.py, ovos_hierarchical_knn_pipeline/classifier.py, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: training.md, api-reference.md
+-->
 
-The encoder converts text strings into fixed-dimensional float32 embeddings that feed into the FAISS index. The library ships three encoder implementations and auto-detects which one to use based on the files present in the model directory.
+This page tells you which embedding models the code loads and how it selects one.
 
----
+## Selection
 
-## Auto-detection logic
+`load_encoder(model_path)` looks for these files in order and takes the first one:
 
-```python
-from ovos_hierarchical_knn_pipeline.encoders import load_encoder
+| File in the model directory | Encoder |
+|---|---|
+| `onnx/model_q4.onnx` | `EmbeddingGemmaEncoder` |
+| `onnx/model_quint8_avx2.onnx` | `GraniteEncoder` |
+| `onnx/model_uint8.onnx` | `GraniteEncoder` |
+| `onnx/model.onnx` | `GraniteEncoder` |
+| none of these | `StaticModelEncoder` |
 
-enc = load_encoder("/path/to/model")
-```
+`load_encoder(model_path, onnx_filename=...)` always gives a `GraniteEncoder` for that file.
 
-The detection order is:
+An index records one ONNX file name, and the plugin loads that file.
+No setting in `mycroft.conf` selects another file.
 
-1. If `onnx/model_q4.onnx` exists, the loader uses `EmbeddingGemmaEncoder`.
-2. Else if `model_quint8_avx2.onnx`, `model_uint8.onnx`, or `model.onnx` exists, it uses `GraniteEncoder`.
-3. Otherwise it uses `StaticModelEncoder`.
+The training scripts pass `--encoder-file`, with the default `model.onnx`.
+So they encode CSV input with `GraniteEncoder` only.
 
-You can override auto-detection by passing `onnx_filename`:
+## The classes
 
-```python
-enc = load_encoder("/path/to/model", onnx_filename="model_uint8.onnx")
-```
+| Class | Model | Text before encoding | Package |
+|---|---|---|---|
+| `GraniteEncoder` | IBM Granite embeddings in ONNX. Takes the first token. | Unchanged. | `onnxruntime`, `tokenizers` |
+| `EmbeddingGemmaEncoder` | EmbeddingGemma in ONNX. | A prefix for documents and another for queries. | `onnxruntime`, `transformers` |
+| `StaticModelEncoder` | A `model2vec` static model. | Unchanged. | `model2vec` |
 
----
+The plugin depends on `onnxruntime` and `tokenizers`.
+It does not depend on `transformers` or `model2vec`.
+Install the package yourself if you use that encoder.
 
-## `GraniteEncoder`
+`GraniteEncoder` reads `tokenizer.json` and cuts a text at 256 tokens.
+The name `model_quint8_avx2.onnx` marks the file that is quantised for CPUs with AVX2.
 
-Wraps IBM Granite Embedding 97M Multilingual R2 in ONNX format.
-
-- Pooling: CLS token
-- Dimension: 384
-- No prefix distinction between documents and queries
-- ONNX variants (checked in order):
-  - `model_quint8_avx2.onnx`: uint8 quantized, needs an AVX2 CPU (fastest, default)
-  - `model_uint8.onnx`: uint8 quantized, no AVX2 requirement
-  - `model.onnx`: full float32 (largest, highest precision)
-- Tokenizer: `tokenizer.json` in the model directory (using the `tokenizers` library)
-
-This is the default encoder for the pre-built index.
-
----
-
-## `EmbeddingGemmaEncoder`
-
-Wraps an EmbeddingGemma ONNX model (Q4_0 quantized).
-
-- Pooling: varies by model
-- Dimension: model-dependent
-- Prefix distinction:
-  - Documents: `"title: none | text: <text>"`
-  - Queries: `"task: search result | query: <text>"`
-- Tokenizer: loaded through HuggingFace `transformers`
-
-The loader picks this encoder when your model directory contains `onnx/model_q4.onnx`.
-
----
-
-## `StaticModelEncoder`
-
-Wraps a `model2vec` static embedding model.
-
-- Pooling: mean pooling (no attention needed)
-- Dimension: 64 (typical)
-- No prefix distinction
-- The fastest of the three, with the lowest precision
-
-The loader auto-detects this encoder when no ONNX files are found. It is useful for experimenting with smaller models.
-
----
-
-## Protocol
-
-All encoders implement the `AnyEncoder` protocol:
-
-```python
-class AnyEncoder(Protocol):
-    @property
-    def dim(self) -> int: ...
-
-    def encode_documents(
-        self, texts: list[str], show_progress_bar: bool = False
-    ) -> np.ndarray: ...
-
-    def encode_queries(
-        self, texts: list[str], show_progress_bar: bool = False
-    ) -> np.ndarray: ...
-```
-
-For `GraniteEncoder` and `StaticModelEncoder`, `encode_documents` and `encode_queries` are equivalent. For `EmbeddingGemmaEncoder`, they apply different prefixes.
-
-At inference time the pipeline always calls `encode_queries`. At build time `build_index.py` calls `encode_documents`.
-
----
-
-## Using the encoder directly
+Each class has `dim`, `encode_documents` and `encode_queries`.
+The vectors have length 1.
 
 ```python
 from ovos_hierarchical_knn_pipeline.encoders import load_encoder
 
-enc = load_encoder("/path/to/granite-97m-r2")
-print(f"Embedding dimension: {enc.dim}")
-
-embeddings = enc.encode_queries(["play some jazz", "what time is it"])
-print(embeddings.shape)   # (2, 384)
-print(embeddings.dtype)   # float32
+encoder = load_encoder("/path/to/encoder")
+vectors = encoder.encode_queries(["do i need a coat"])
+print(encoder.dim, vectors.shape)
 ```
 
-Returned embeddings are L2-normalized.
+Use only a model from a source that you trust.
 
 ---
-
-## Downloading the default encoder
-
-The HuggingFace snapshot that `from_pretrained()` downloads bundles the encoder. If you need just the encoder without the FAISS index:
-
-```bash
-python -c "
-from huggingface_hub import snapshot_download
-snapshot_download(
-    repo_id='ibm-granite/granite-embedding-97m-multilingual',
-    local_dir='/opt/granite-97m-r2',
-)
-"
-```
-
----
-[← Training](training.md) · [Home](index.md) · [Testing →](testing.md)
+[← Prev](training.md) · [Home](index.md) · [Next →](api-reference.md)
