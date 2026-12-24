@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.6a2](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.6a2) (2026-12-24)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.6a1...0.0.6a2)
+
+**Merged pull requests:**
+
+- test: give the plugin config to MiniCroft as pipeline\_config [\#13](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/pull/13) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.6a1](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.6a1) (2026-12-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.5a1...0.0.6a1)
