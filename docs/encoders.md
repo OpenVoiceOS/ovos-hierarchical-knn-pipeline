@@ -23,7 +23,8 @@ This page tells you which embedding models the code loads and how it selects one
 
 `load_encoder(model_path, onnx_filename=...)` always gives a `GraniteEncoder` for that file.
 
-An index records one ONNX file name, and the plugin loads that file.
+An index that is built with `GraniteEncoder` records its ONNX file name, and the plugin loads that file.
+An index that is built with another encoder records no file name, and the plugin uses the table above.
 No setting in `mycroft.conf` selects another file.
 
 The training scripts pass `--encoder-file`, with the default `model.onnx`.

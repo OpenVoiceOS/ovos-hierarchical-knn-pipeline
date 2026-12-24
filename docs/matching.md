@@ -104,7 +104,8 @@ The plugin allows each one when the session pipeline has a stage of the matching
 | `common_query:common_query` | `common_query.question` | `common_query.openvoiceos` | `ovos-common-query-pipeline-plugin` |
 | `stop:stop` | `mycroft.stop` | `stop.openvoiceos` | `ovos-stop-pipeline-plugin` |
 
-A session without a pipeline list allows all three.
+A session without a pipeline list uses `intents.pipeline` from `mycroft.conf`.
+A call of a match method from Python with `message=None` allows all three labels.
 `ignore_intents` does not remove them.
 
 These labels match only the exact spelling in the table.

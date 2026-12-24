@@ -31,6 +31,8 @@ Release `0.0.1` on PyPI differs from these pages:
 - It matches an index label to a registered intent only when both names are equal, the `.intent` suffix included.
 - It calls `enable_padding` on the tokenizer, which `tokenizers` 1.0 does not have.
 - It requires `ovos-workshop` below version 9.
+- When Adapt or Padatious does not answer a sync that a bus message starts, the plugin does not sync again until a restart.
+- `ignore_intents` needs the exact registered name, the `.intent` suffix included.
 
 Then restart OpenVoiceOS.
 On the first start, the plugin downloads its index and encoder from Hugging Face.

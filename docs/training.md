@@ -17,7 +17,10 @@ Run the scripts from a copy of this repository, with the `train` extra:
 uv pip install -e ".[train]"
 ```
 
-You need an [encoder](encoders.md) directory with an ONNX file in `onnx/` and a `tokenizer.json`.
+You need an [encoder](encoders.md) directory with `onnx/model.onnx` and `tokenizer.json`.
+The directory can have `onnx/model_quint8_avx2.onnx` or `onnx/model_uint8.onnx` instead of `onnx/model.onnx`.
+Then add `--encoder-file <name>` to the commands of steps 2 and 3.
+For CSV input, add it to the command of step 4 too.
 
 Your CSV file needs these columns:
 
@@ -52,6 +55,8 @@ python train/encode_dataset.py --input dataset/intents_clean.csv --output datase
 ```
 
 4. Build the index.
+   Give `--dataset` the output file of the last step that you did:
+   `dataset/intents_balanced.parquet`, `dataset/intents_encoded.parquet` or `dataset/intents_clean.csv`.
 
 ```bash
 python train/build_index.py --dataset dataset/intents_balanced.parquet --index-dir models/index --model /path/to/encoder --tau 0.05
@@ -82,7 +87,7 @@ Without it, the script skips them.
 | `--min-count` | `10` | The script drops a label with fewer rows. |
 | `--nlist` | `1024` | The number of IVF cells. |
 | `--pq-m` | `16` | The number of PQ parts of one vector. |
-| `--nprobe` | `32` | The number of IVF cells that one search reads. |
+| `--nprobe` | `32` | The number of IVF cells that a search of the whole index reads. A search that is limited to some skills, as each intent search is, reads 1 cell. |
 | `--k` | `5` | The neighbourhood size of the probability estimate. |
 | `--n` | `4` | The number of skills, and then of labels, that the classifier keeps. |
 | `--gamma` | `1.0` | The decay of the weight with distance. `0` gives equal weights. |
@@ -109,7 +114,8 @@ The plugin reads that path on the device.
 
 The script loads the encoder also for Parquet input.
 For CSV input, the index records the `--encoder-file` value.
-For Parquet input, it records the first file of the [selection table](encoders.md#selection) that exists.
+For Parquet input, the script selects the encoder with the [selection table](encoders.md#selection).
+It records the file name when that encoder is `GraniteEncoder`, and no file name in other cases.
 
 To publish an index with its encoder, put the encoder files in the index directory.
 Run the script from that directory, with full paths to the script and the data, `--model .` and `--index-dir .`.
