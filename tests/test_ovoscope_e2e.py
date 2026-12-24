@@ -20,7 +20,6 @@ ovoscope = pytest.importorskip("ovoscope", reason="ovoscope not installed; skipp
 
 from ovos_bus_client.message import Message  # noqa: E402
 from ovos_bus_client.session import Session  # noqa: E402
-from ovos_config.config import Configuration  # noqa: E402
 from ovoscope import get_minicroft  # noqa: E402
 
 from ovos_hierarchical_knn_pipeline import HierarchicalKNNIntentPipeline  # noqa: E402
@@ -50,19 +49,16 @@ class _E2EBase(unittest.TestCase):
         for p in cls._patches:
             p.start()
 
-        cfg = Configuration()
-        intents_cfg = cfg.setdefault("intents", {})
-        cls._orig_intents_cfg = intents_cfg.get(CONFIG_KEY)
         plugin_cfg = {"index_dir": "/fake/index", "renormalize": False}
         if cls.extra_config:
             plugin_cfg.update(cls.extra_config)
-        intents_cfg[CONFIG_KEY] = plugin_cfg
 
         cls.mc = get_minicroft(
             skill_ids=[],
             lang="en-US",
             default_pipeline=[PIPELINE_ID],
             max_wait=60,
+            pipeline_config={CONFIG_KEY: plugin_cfg},
         )
         cls.pipeline: HierarchicalKNNIntentPipeline = (
             cls.mc.intents.pipeline_plugins[PIPELINE_ID]
@@ -74,12 +70,6 @@ class _E2EBase(unittest.TestCase):
         try:
             cls.mc.stop()
         finally:
-            cfg = Configuration()
-            intents_cfg = cfg.get("intents", {})
-            if cls._orig_intents_cfg is None:
-                intents_cfg.pop(CONFIG_KEY, None)
-            else:
-                intents_cfg[CONFIG_KEY] = cls._orig_intents_cfg
             for p in cls._patches:
                 p.stop()
 

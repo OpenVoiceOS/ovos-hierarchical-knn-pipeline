@@ -30,7 +30,6 @@ pytest.importorskip("ovoscope", reason="ovoscope not installed")
 
 from ovos_bus_client.message import Message  # noqa: E402
 from ovos_bus_client.session import Session  # noqa: E402
-from ovos_config.config import Configuration  # noqa: E402
 from ovoscope import get_minicroft  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures" / "en_us_intents.jsonl"
@@ -57,31 +56,19 @@ class TestLiveFixture(unittest.TestCase):
         cls.cases = _load_fixture()
         cls.all_labels = sorted({c["label"] for c in cls.cases})
 
-        cfg = Configuration()
-        intents_cfg = cfg.setdefault("intents", {})
-        cls._orig = intents_cfg.get(CONFIG_KEY)
-        intents_cfg[CONFIG_KEY] = {"renormalize": False, "conf_low": 0.0}
-
         cls.mc = get_minicroft(
             skill_ids=[],
             lang="en-US",
             default_pipeline=[PIPELINE_ID],
             max_wait=300,  # model download can be slow on first run
+            pipeline_config={CONFIG_KEY: {"renormalize": False, "conf_low": 0.0}},
         )
         cls.pipeline = cls.mc.intents.pipeline_plugins[PIPELINE_ID]
         cls.pipeline.intents = list(cls.all_labels)
 
     @classmethod
     def tearDownClass(cls):
-        try:
-            cls.mc.stop()
-        finally:
-            cfg = Configuration()
-            intents_cfg = cfg.get("intents", {})
-            if cls._orig is None:
-                intents_cfg.pop(CONFIG_KEY, None)
-            else:
-                intents_cfg[CONFIG_KEY] = cls._orig
+        cls.mc.stop()
 
     def _emit(self, utterance: str, expected_label: str, timeout: float = 15.0):
         got: list[Message] = []
