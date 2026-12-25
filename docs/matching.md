@@ -55,6 +55,12 @@ When the nearest sentence is at or below the distance `tau` of the index, its la
 In other cases, the sentences near the nearest one vote, and near sentences have more weight.
 The code calls this the Wu-Lin pairwise estimate (Wu, Lin and Weng, 2004).
 
+With the default `anchor_to_global`, "the nearest one" is the nearest sentence of the whole index.
+This is also true when the plugin does not search the skill of that sentence.
+The index has a distance `margin`.
+The search can find no sentence of the searched skills within that margin of the nearest one.
+The classifier then raises [an error](troubleshooting.md#singular-matrix) and gives no label.
+
 The classifier returns only its best labels.
 If the index sets `renormalize`, which is the default of the classifier, their sum is 1.
 So a probability is a share among those labels, not a measure of certainty.

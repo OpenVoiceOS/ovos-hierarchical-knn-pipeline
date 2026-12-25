@@ -38,6 +38,22 @@ Check these causes:
 - The index does not contain the intent. Another stage must match it.
 - The answer is slower than `timeout`. Increase `timeout`.
 
+## `Singular matrix`
+
+The classifier cannot calculate the probabilities, so the plugin gives no match.
+The search found no sentence of a searched skill near [the nearest sentence of the index](matching.md#the-classifier).
+These are the causes:
+
+- The nearest sentence belongs to a skill that the plugin does not search, because it has no registered intent.
+  Install that skill, and make sure that it registers its intents.
+- In an IVF index, a search that is limited to some skills reads 1 cell.
+  It can miss a near sentence.
+
+For each of these causes, you can also [train an index](training.md) with `--no-anchor-to-global`.
+
+`ovos-core` release 2.1.1 does not catch this error, so no later stage gets the utterance.
+`ovos-core` prerelease 2.3.0a1 and later versions log `raised while matching` and continue with the next stage.
+
 ## No match and no warning
 
 The best registered label is below the threshold of each stage.
