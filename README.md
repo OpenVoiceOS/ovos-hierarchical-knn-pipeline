@@ -1,147 +1,107 @@
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/TigreGotico/ovos-hierarchical-knn-pipeline)
-
 # OVOS Hierarchical KNN Intent Pipeline
+<!-- agent-hint
+covers: what the plugin does, how to install it, its settings in mycroft.conf, one match
+source: ovos_hierarchical_knn_pipeline/__init__.py, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-An intent matching pipeline for [OpenVoiceOS (OVOS)](https://openvoiceos.org). It uses a two-stage hierarchical k-NN classifier backed by IBM Granite embeddings and a FAISS index.
+This [OpenVoiceOS](https://openvoiceos.org) intent pipeline plugin matches an utterance to an intent by meaning.
+It searches a pre-built [FAISS](https://github.com/facebookresearch/faiss) index of labelled sentences.
+It selects the skill first, and then the intent of that skill.
+The published index uses an IBM Granite embedding model.
 
-The plugin classifies natural language utterances into intent labels using a pre-built [FAISS](https://github.com/facebookresearch/faiss) index. The intent labels come from the system (Adapt, Padatious, and plugin-specific labels). The plugin considers only intents from loaded skills and ignores labels from unregistered intents. Use this pipeline when other deterministic engines fail to give a high-confidence match.
+The plugin matches an intent only when its index contains the intent and a skill registers it.
+Three [special labels](docs/matching.md#special-labels) need no registered intent.
+It reads the registered intents from the Adapt and Padatious engines.
+Put their high confidence stages before the stages of this plugin.
 
----
+## Install
 
-## Features
-
-* Two-stage hierarchical search: domain-level, then intent-level, using Wu-Lin pairwise probability estimation
-* Integration with OVOS pipelines
-* Multilingual support (en, pt, es, fr, it, de, nl, ca, gl, da, eu)
-* IBM Granite Embedding 97M Multilingual R2 encoder (quantized ONNX, about 94 MB)
-* FAISS IVF+PQ index for low-memory inference on edge devices
-* Syncs Adapt and Padatious intents at runtime
-* Considers only intents from loaded skills and ignores unregistered labels
-* Domain pre-filtering: the search scope is limited to the domains of loaded skills
-
-The quantized encoder (`model_quint8_avx2.onnx`) needs an AVX2-capable CPU. The total footprint (index and encoder) is about 560 MB.
-
----
-
-## Installation
-
-Install the plugin with `pip`:
+Install from a copy of this repository, in the environment that runs OpenVoiceOS:
 
 ```bash
-pip install ovos-hierarchical-knn-pipeline
+git clone https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline
+uv pip install ./ovos-hierarchical-knn-pipeline
 ```
 
----
+Release `0.0.1` on PyPI differs from these pages:
+
+- It matches an index label to a registered intent only when both names are equal, the `.intent` suffix included.
+- It calls `enable_padding` on the tokenizer, which `tokenizers` 1.0 does not have.
+- It requires `ovos-workshop` below version 9 and `ovos-plugin-manager` below version 3.
+- When Adapt or Padatious does not answer a sync that a bus message starts, the plugin does not sync again until a restart.
+- `ignore_intents` needs the exact registered name, the `.intent` suffix included.
+
+Then restart OpenVoiceOS.
+On the first start, the plugin downloads its index and encoder from Hugging Face.
+`ovos-core` loads each installed pipeline plugin, also one that is not in the pipeline list.
 
 ## Configuration
 
-Add the following to your `mycroft.conf`. When `index_dir` is omitted, the plugin downloads the default pre-built index from HuggingFace on first run.
+Add the stages to `intents.pipeline` in `mycroft.conf`.
+That key replaces the whole default list, so keep the other stages that you use.
 
 ```json
 {
   "intents": {
     "pipeline": [
+      "ovos-stop-pipeline-plugin-high",
+      "ovos-converse-pipeline-plugin",
+      "ovos-ocp-pipeline-plugin-high",
+      "ovos-padatious-pipeline-plugin-high",
+      "ovos-adapt-pipeline-plugin-high",
       "ovos-hierarchical-knn-pipeline-high",
-      "adapt-high",
-      "padatious-high",
+      "ovos-ocp-pipeline-plugin-medium",
+      "ovos-fallback-pipeline-plugin-high",
+      "ovos-stop-pipeline-plugin-medium",
+      "ovos-padatious-pipeline-plugin-medium",
+      "ovos-adapt-pipeline-plugin-medium",
       "ovos-hierarchical-knn-pipeline-medium",
-      "adapt-medium",
-      "padatious-medium",
+      "ovos-fallback-pipeline-plugin-medium",
       "ovos-hierarchical-knn-pipeline-low",
-      "adapt-low",
-      "padatious-low",
-      "fallback-low"
+      "ovos-fallback-pipeline-plugin-low"
     ],
-    "ovos_hierarchical_knn_pipeline": {
+    "ovos-hierarchical-knn-pipeline": {
       "conf_high": 0.7,
       "conf_medium": 0.5,
-      "conf_low": 0.15,
-      "ignore_intents": []
+      "conf_low": 0.15
     }
   }
 }
 ```
 
-To use a local copy of the index (this gives a faster startup and needs no internet connection):
-
-```json
-{
-  "intents": {
-    "ovos_hierarchical_knn_pipeline": {
-      "index_dir": "/path/to/local/index"
-    }
-  }
-}
-```
-
-| Key | Default | Description |
+| Key | Default | Effect |
 |---|---|---|
-| `index_dir` | *(auto-download)* | Path to a local index directory. When omitted, the plugin downloads the index from HuggingFace. |
-| `hf_repo_id` | `fdemelo/ovos-hierarchical-knn-granite-97m-multilingual-r2` | HuggingFace repo to download when `index_dir` is not set. |
-| `hf_cache_dir` | HF default cache | Local directory for the downloaded snapshot. |
-| `conf_high` | `0.7` | Minimum confidence for `match_high`. |
-| `conf_medium` | `0.5` | Minimum confidence for `match_medium`. |
-| `conf_low` | `0.15` | Minimum confidence for `match_low`. |
-| `ignore_intents` | `[]` | Intent labels to suppress. |
-| `renormalize` | `false` | Re-scale surviving probabilities to sum to 1 after filtering. The classifier already renormalizes internally, so turning this on re-scales a second time over the registered intents only. |
+| `index_dir` | none | A local index directory. When you set it, the plugin downloads nothing. |
+| `hf_repo_id` | `fdemelo/ovos-hierarchical-knn-granite-97m-multilingual-r2` | The Hugging Face repository to download when `index_dir` is not set. |
+| `hf_cache_dir` | none | The download cache directory. Without it, the Hugging Face cache applies. |
+| `conf_high` | `0.7` | The minimum probability for the `-high` stage. |
+| `conf_medium` | `0.5` | The minimum probability for the `-medium` stage. |
+| `conf_low` | `0.15` | The minimum probability for the `-low` stage. |
+| `ignore_intents` | `[]` | Registered intents that the plugin must not match. |
+| `renormalize` | `false` | Scale the probabilities of the registered labels to a sum of 1. |
+| `timeout` | `1` | The seconds to wait for each list of registered intents. |
 
-The FAISS index is pre-built on a fixed dataset and cannot learn new skills dynamically. Skills not covered by the index are still reachable through the Adapt and Padatious stages of the pipeline.
+## Example
 
----
-
-## Usage
-
-The `HierarchicalKNNIntentPipeline` class integrates with the OVOS intent system. It performs these steps:
-
-1. Receives an utterance (text).
-2. Encodes the utterance with the IBM Granite ONNX encoder.
-3. Runs a two-stage hierarchical k-NN search, first across skill domains, then across intents within the top-scoring domains.
-4. Filters out intents that are not part of the loaded skills.
-5. Returns a match for the highest-confidence intent from the list of valid intents.
-
----
-
-## Tips
-
-* Tune `conf_high`, `conf_medium`, and `conf_low` to control the confidence threshold at each pipeline stage.
-* Use the `ignore_intents` list to filter out specific problematic intents from predictions.
-* The plugin syncs Adapt and Padatious intents automatically at runtime, over the OVOS message bus.
-* Set `renormalize: true` to make probabilities sum to 1 after unregistered intents are filtered out.
-
-A pre-built index is available on HuggingFace: [fdemelo/ovos-hierarchical-knn-granite-97m-multilingual-r2](https://huggingface.co/fdemelo/ovos-hierarchical-knn-granite-97m-multilingual-r2).
-
----
-
-## Building a custom index
-
-To train on a different skill set or language combination, see [docs/training.md](docs/training.md) or [train/README.md](train/README.md) for the full pipeline:
-
-```
-preprocess_data.py  →  balance_dataset.py  →  encode_dataset.py  →  build_index.py
-```
-
----
+The user says "do i need a coat".
+The test data of this repository expects `ovos-skill-weather.openvoiceos:current_temperature.intent` for that sentence.
+When the weather skill registers that intent, the plugin can return it as the match.
+[What the pipeline matches](docs/matching.md) gives each step.
 
 ## Documentation
 
-Full documentation, from installation to building custom indexes, lives in the [`docs/`](docs/) directory:
-
-| Guide | Summary |
+| Page | What you get there |
 |---|---|
-| [Getting Started](docs/getting-started.md) | Install, configure, and run the plugin |
-| [Configuration Reference](docs/configuration.md) | Every config key explained |
-| [Architecture](docs/architecture.md) | How the classifier and pipeline work |
-| [API Reference](docs/api-reference.md) | Public classes and methods |
-| [Training a Custom Index](docs/training.md) | Build your own index from scratch |
-| [Encoders](docs/encoders.md) | Encoder implementations and auto-detection |
-| [Testing](docs/testing.md) | Unit tests, E2E tests, live fixtures |
-| [Troubleshooting](docs/troubleshooting.md) | Common problems and fixes |
-
-## License
-
-This project is licensed under the [Apache 2.0 License](LICENSE).
-
----
+| [Configuration](docs/configuration.md) | The stages, the settings and an offline setup. |
+| [What the pipeline matches](docs/matching.md) | The match steps, the special labels and the languages. |
+| [Troubleshooting](docs/troubleshooting.md) | Log messages, their causes and the fixes. |
+| [Train an index](docs/training.md) | The scripts in `train/` and their options. |
+| [Encoders](docs/encoders.md) | The embedding models that the code can load. |
+| [Python API](docs/api-reference.md) | The classifier, for use without OpenVoiceOS. |
+| [OVOS technical manual](https://openvoiceos.github.io/beta-technical-manual/knn-pipeline/) | The place of this plugin among the OpenVoiceOS intent pipelines. |
 
 ## Credits
 
@@ -155,3 +115,7 @@ a fund established by [NLnet](https://nlnet.nl) with financial support from the
 European Commission's [Next Generation Internet](https://ngi.eu) programme, under
 the aegis of [DG Communications Networks, Content and Technology](https://commission.europa.eu/about-european-commission/departments-and-executive-agencies/communications-networks-content-and-technology_en)
 under grant agreement No [101135429](https://cordis.europa.eu/project/id/101135429).
+
+## License
+
+[Apache 2.0](LICENSE).

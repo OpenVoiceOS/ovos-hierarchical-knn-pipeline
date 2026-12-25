@@ -1,172 +1,108 @@
-# Configuration Reference
+# Configuration
+<!-- agent-hint
+covers: pipeline stage names, the settings section, each settings key, offline setup
+source: ovos_hierarchical_knn_pipeline/__init__.py, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: matching.md, troubleshooting.md
+-->
 
-All options live under `intents.ovos_hierarchical_knn_pipeline` in `mycroft.conf`.
+This page tells you where the plugin goes in the pipeline and which settings it reads.
 
----
+## Stages
 
-## Full example
+The plugin name in the `opm.pipeline` entry point group is `ovos-hierarchical-knn-pipeline`.
+It gives three stages for `intents.pipeline`.
+
+| Stage | Matches when the best probability is at least |
+|---|---|
+| `ovos-hierarchical-knn-pipeline-high` | `conf_high` |
+| `ovos-hierarchical-knn-pipeline-medium` | `conf_medium` |
+| `ovos-hierarchical-knn-pipeline-low` | `conf_low` |
+
+The name without a suffix is also a stage.
+It tries the high, medium and low thresholds in that order.
+Each stage runs the classifier again.
+
+Short names such as `adapt-high` or `fallback-low` are not stage names.
+`ovos-core` skips an unknown name and logs it.
+The [README](../README.md) has a full pipeline list.
+
+## Where the settings go
+
+Put the settings in `intents.ovos-hierarchical-knn-pipeline`:
 
 ```json
 {
   "intents": {
-    "pipeline": [
-      "ovos-hierarchical-knn-pipeline-high",
-      "adapt-high",
-      "padatious-high",
-      "ovos-hierarchical-knn-pipeline-medium",
-      "adapt-medium",
-      "padatious-medium",
-      "ovos-hierarchical-knn-pipeline-low",
-      "adapt-low",
-      "padatious-low",
-      "fallback-low"
-    ],
-    "ovos_hierarchical_knn_pipeline": {
-      "index_dir": null,
-      "hf_repo_id": "fdemelo/ovos-hierarchical-knn-granite-97m-multilingual-r2",
-      "hf_cache_dir": null,
-      "conf_high": 0.7,
-      "conf_medium": 0.5,
-      "conf_low": 0.15,
-      "ignore_intents": [],
-      "renormalize": false,
-      "timeout": 1
+    "ovos-hierarchical-knn-pipeline": {
+      "conf_high": 0.8,
+      "ignore_intents": ["ovos-skill-weather.openvoiceos:current_temperature"]
     }
   }
 }
 ```
 
----
+When that section is empty or absent, the plugin reads `intents.ovos_hierarchical_knn_pipeline`.
+Use only one of the two sections.
+When the first one has any key, the plugin does not read the second one.
 
-## Key reference
+## Settings
 
-### `index_dir`
-
-| | |
-|---|---|
-| Type | `string \| null` |
-| Default | `null` (auto-download from HuggingFace) |
-
-Path to a local directory containing a pre-built index. When set, `hf_repo_id` and `hf_cache_dir` are ignored. The directory must contain `index.faiss`, `label_ids.npy`, `class_names.npy`, `class_to_train_ids.pkl`, `meta.pkl`, and the encoder model files.
-
-Use this for air-gapped deployments or when you built a custom index.
-
----
-
-### `hf_repo_id`
-
-| | |
-|---|---|
-| Type | `string` |
-| Default | `fdemelo/ovos-hierarchical-knn-granite-97m-multilingual-r2` |
-
-HuggingFace repository to download when `index_dir` is not set. Ignored when `index_dir` is set.
-
----
-
-### `hf_cache_dir`
-
-| | |
-|---|---|
-| Type | `string \| null` |
-| Default | HuggingFace default (`~/.cache/huggingface/hub`) |
-
-Local directory for the downloaded HuggingFace snapshot. Ignored when `index_dir` is set.
-
----
-
-### `conf_high`
-
-| | |
-|---|---|
-| Type | `float` |
-| Default | `0.7` |
-| Range | `0.0 – 1.0` |
-
-Minimum confidence score needed for a match returned by `match_high` (the `ovos-hierarchical-knn-pipeline-high` pipeline stage). Utterances that score below this threshold pass to the next stage.
-
-A higher value makes the high stage more conservative. A lower value makes it more aggressive.
-
----
-
-### `conf_medium`
-
-| | |
-|---|---|
-| Type | `float` |
-| Default | `0.5` |
-| Range | `0.0 – 1.0` |
-
-Minimum confidence for `match_medium` (the `ovos-hierarchical-knn-pipeline-medium` stage).
-
----
-
-### `conf_low`
-
-| | |
-|---|---|
-| Type | `float` |
-| Default | `0.15` |
-| Range | `0.0 – 1.0` |
-
-Minimum confidence for `match_low` (the `ovos-hierarchical-knn-pipeline-low` stage). Set to `0.0` to always return the top prediction regardless of confidence.
-
----
+| Key | Default | Effect |
+|---|---|---|
+| `index_dir` | none | A local index directory. When you set it, the plugin downloads nothing. |
+| `hf_repo_id` | `fdemelo/ovos-hierarchical-knn-granite-97m-multilingual-r2` | The Hugging Face repository to download when `index_dir` is not set. |
+| `hf_cache_dir` | none | The download cache directory. Without it, the Hugging Face cache applies. |
+| `conf_high` | `0.7` | The minimum probability for the `-high` stage. |
+| `conf_medium` | `0.5` | The minimum probability for the `-medium` stage. |
+| `conf_low` | `0.15` | The minimum probability for the `-low` stage. |
+| `ignore_intents` | `[]` | Registered intents that the plugin must not match. |
+| `renormalize` | `false` | Scale the probabilities of the registered labels to a sum of 1. |
+| `timeout` | `1` | The seconds to wait for each list of registered intents. |
 
 ### `ignore_intents`
 
-| | |
-|---|---|
-| Type | `list[string]` |
-| Default | `[]` |
-
-List of intent labels to suppress, with or without the `.intent` suffix. The pipeline treats labels in this list as if they were not registered, so it skips them and considers the next best prediction.
-
-Example: suppress the OCP play intent so the OCP pipeline stage always handles it.
-
-```json
-"ignore_intents": ["ocp:play"]
-```
-
----
+Give each intent as `skill_id:intent_name`, with or without the `.intent` suffix.
+The list does not apply to the [three special labels](matching.md#special-labels).
 
 ### `renormalize`
 
-| | |
-|---|---|
-| Type | `bool` |
-| Default | `false` |
-
-When `false` (the default), the pipeline returns the raw Wu-Lin probability the classifier produced. The classifier (`HierarchicalPairKNNClassifier`) already renormalizes internally over its full search context, so this preserves information about how confident the classifier was overall, including the fact that probability mass was assigned to intents that are not currently registered.
-
-When `true`, the pipeline re-scales the surviving probabilities a second time so they sum to 1 over only the registered intents. This makes the visible candidates easier to compare against each other, but it discards the absolute-confidence signal: a weak match and a strong match both end up summing to 1.
-
-Leave this at `false` to keep confidence semantics consistent across pipeline stages. Set it to `true` only when you want the visible candidates to sum to 1, for example for UI display.
-
----
+The classifier returns the best labels of its index, with their probabilities.
+The plugin then removes the labels that are not registered.
+With `false`, the other labels keep their probabilities.
+With `true`, the plugin divides each one by their sum.
+A label that stays alone then gets 1.0 and passes each threshold.
 
 ### `timeout`
 
-| | |
-|---|---|
-| Type | `float` |
-| Default | `1` |
+The plugin asks Adapt and Padatious for their intents on the message bus.
+This key is the wait for each answer.
+It does not limit the time of a match.
+`ovos-core` can set its own limit on a match call.
+See [Intent pipeline limits](https://openvoiceos.github.io/beta-technical-manual/core/#intent-pipeline-limits).
 
-Seconds to wait for a response when querying the Adapt and Padatious services for registered intent names at startup. Increase this on slow hardware or when loading many skills.
+## Run without a network
+
+Download the index once, with the `huggingface_hub` package that `tokenizers` requires:
+
+```bash
+python -c "from huggingface_hub import snapshot_download; snapshot_download('fdemelo/ovos-hierarchical-knn-granite-97m-multilingual-r2', local_dir='/path/to/index')"
+```
+
+Then point the plugin at the directory:
+
+```json
+{
+  "intents": {
+    "ovos-hierarchical-knn-pipeline": {
+      "index_dir": "/path/to/index"
+    }
+  }
+}
+```
+
+Use only an index from a source that you trust.
 
 ---
-
-## Pipeline stage names
-
-The plugin registers three pipeline stages:
-
-| Stage name | Fires when |
-|---|---|
-| `ovos-hierarchical-knn-pipeline-high` | Confidence ≥ `conf_high` |
-| `ovos-hierarchical-knn-pipeline-medium` | Confidence ≥ `conf_medium` |
-| `ovos-hierarchical-knn-pipeline-low` | Confidence ≥ `conf_low` |
-
-Include any combination of these stages in your `pipeline` list. Omitting a stage stops the plugin from firing at that confidence tier.
-
----
-[← Getting Started](getting-started.md) · [Home](index.md) · [Architecture →](architecture.md)
+[Home](index.md) · [Next →](matching.md)

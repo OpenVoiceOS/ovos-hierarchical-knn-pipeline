@@ -1,223 +1,147 @@
-# Training a Custom Index
+# Train an index
+<!-- agent-hint
+covers: the scripts in train/, their inputs, options and outputs, the index files
+source: train/, ovos_hierarchical_knn_pipeline/classifier.py, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: encoders.md, configuration.md
+-->
 
-This guide walks through building a FAISS index from your own intent dataset. Use it when:
+This page tells you how to build an index from your own labelled sentences.
 
-- You want to add languages the default model does not cover.
-- You have domain-specific skills whose utterances differ a lot from the pre-built training set.
-- You want to prune the index to only the skills you use (a smaller index gives faster inference).
+## Before you start
 
----
-
-## Pipeline overview
-
-```text
-raw_intents.csv
-      │
-      ▼  preprocess_data.py   : normalize labels, fill placeholders
-      │
-      ▼  balance_dataset.py   : (optional) cap large classes, augment small ones
-      │
-      ▼  encode_dataset.py    : (optional) pre-compute embeddings once
-      │
-      ▼  build_index.py       : build FAISS IVF+PQ index → index_dir/
-```
-
----
-
-## Training dependencies
+Run the scripts from a copy of this repository, with the `train` extra:
 
 ```bash
 uv pip install -e ".[train]"
 ```
 
-This installs extra packages needed only for training: `model2vec`, `transformers`, `huggingface_hub`, `faker`, `pandas`, `scikit-learn`, `google-generativeai`.
+You need an [encoder](encoders.md) directory with `onnx/model.onnx` and `tokenizer.json`.
+The directory can have `onnx/model_quint8_avx2.onnx` or `onnx/model_uint8.onnx` instead of `onnx/model.onnx`.
+Then add `--encoder-file <name>` to the commands of steps 2 and 3.
+For CSV input, add it to the command of step 4 too.
 
----
-
-## Input data format
-
-The raw CSV must have at least two columns:
+Your CSV file needs these columns:
 
 | Column | Content |
 |---|---|
-| `utterance` | The example sentence (for example `"play some jazz"`) |
-| `label` | The intent label (for example `"ocp:play"` or `"ocp.play"`) |
+| `label` | `skill_id:intent_name`, for example `ovos-skill-weather.openvoiceos:current_temperature`. |
+| `sentence` | One example sentence. It can have `{slot}` names. |
+| `lang` | The language code of the sentence, for example `en`. |
 
-An optional `lang` column (ISO-639-1 code, for example `"en"`) enables language filtering in `build_index.py`.
+`train/build_index.py` also accepts `domain` and `intent` columns instead of `label`.
 
----
+## Steps
 
-## Step 1: Preprocess
-
-Normalize label formats and fill `{placeholder}` slots with Faker-generated values:
-
-```bash
-python train/preprocess_data.py \
-    dataset/raw_intents.csv \
-    dataset/intents_clean.csv
-```
-
-This script:
-- Converts dots to colons in labels (`ocp.play` becomes `ocp:play`)
-- Ensures labels follow the `domain:intent` format, without an `.intent` suffix
-- Replaces `{city}`, `{artist}`, `{number}`, and similar placeholders with realistic fake values using Faker
-- Adds an `entity` column listing the slot types found in each row
-
----
-
-## Step 2: Balance (optional)
-
-Balance the class distribution to improve classifier performance on rare intents:
+1. Clean the data.
+   The script removes the `.intent` suffix from labels and fills `{slot}` names with invented values.
 
 ```bash
-python train/balance_dataset.py \
-    --input   dataset/intents_clean.csv \
-    --output  dataset/intents_balanced.parquet \
-    --model   /path/to/granite-97m-r2 \
-    --encoder-file model.onnx
+python train/preprocess_data.py dataset/raw_intents.csv dataset/intents_clean.csv
 ```
 
-This script:
-- Caps very large classes using FAISS k-means (keeps the most diverse examples)
-- Downsamples mid-tier classes to a target count
-- Augments micro-tier classes with Faker slot-filling and, optionally, Gemini LLM paraphrases
-- Pre-computes embeddings and writes them to the output Parquet file
-
-To use Gemini augmentation, set the `GEMINI_API_KEY` environment variable.
-
-The output Parquet file contains the original columns plus `dim_0 … dim_N` embedding columns. You can pass this file directly to `build_index.py`.
-
----
-
-## Step 3: Encode (optional, recommended)
-
-If you skipped `balance_dataset.py`, pre-compute embeddings so `build_index.py` does not need to re-encode on every build:
+2. Balance the labels. This step is optional.
+   The script writes a Parquet file with the embeddings.
 
 ```bash
-python train/encode_dataset.py \
-    --input   dataset/intents_clean.csv \
-    --output  dataset/intents_encoded.parquet \
-    --model   /path/to/granite-97m-r2 \
-    --encoder-file model.onnx
+python train/balance_dataset.py --input dataset/intents_clean.csv --output dataset/intents_balanced.parquet --model /path/to/encoder
 ```
 
-The output Parquet has the same schema as the `balance_dataset.py` output and can be passed directly to `build_index.py`.
-
----
-
-## Step 4: Build the index
+3. If you skip step 2, encode the data. This step is also optional.
 
 ```bash
-python train/build_index.py \
-    --dataset   dataset/intents_balanced.parquet \
-    --index-dir models/my-index \
-    --model     /path/to/granite-97m-r2
+python train/encode_dataset.py --input dataset/intents_clean.csv --output dataset/intents_encoded.parquet --model /path/to/encoder
 ```
 
-When the input is a plain CSV (no pre-computed embeddings), pass `--encoder-file` to select the ONNX variant to use for encoding:
+4. Build the index.
+   Give `--dataset` the output file of the last step that you did:
+   `dataset/intents_balanced.parquet`, `dataset/intents_encoded.parquet` or `dataset/intents_clean.csv`.
 
 ```bash
-python train/build_index.py \
-    --dataset      dataset/intents_clean.csv \
-    --index-dir    models/my-index \
-    --model        /path/to/granite-97m-r2 \
-    --encoder-file model.onnx
+python train/build_index.py --dataset dataset/intents_balanced.parquet --index-dir models/index --model /path/to/encoder --tau 0.05
 ```
 
-### `build_index.py` options
+The script then loads the index and prints its prediction for 5 rows of the data.
 
-| Option | Default | Description |
+## What the balance step does
+
+| Rows of one label | Action |
+|---|---|
+| 1 000 000 or more | Keeps 5000 rows from k-means clusters. |
+| More than 5000 | Takes a sample of about 5000 rows across the languages. |
+| Fewer than 100 | Adds rows with other slot values, then with Gemini paraphrases. |
+| Other counts | Keeps all rows. |
+
+The paraphrases need the `GEMINI_API_KEY` environment variable.
+Without it, the script skips them.
+
+## Options of `build_index.py`
+
+| Option | Default | Effect |
 |---|---|---|
-| `--dataset` | *(required)* | Path to CSV or Parquet file. |
-| `--index-dir` | *(required)* | Directory to write index artifacts to. |
-| `--model` | `models/granite-97m-onnx` | Path to the embedding model directory. |
-| `--encoder-file` | `model.onnx` | ONNX file used for encoding (CSV only). |
-| `--langs` | 11 EU languages | Comma-separated list of language codes to include. |
-| `--min-count` | `10` | Minimum examples per label; the script drops rarer labels. |
-| `--k` | `5` | Neighbors retrieved per Wu-Lin estimation. |
-| `--n` | `4` | Top-n domains passed from L1 to L2 search. |
-| `--nlist` | `1024` | Number of IVF centroids. |
-| `--pq-m` | `16` | PQ sub-quantizers (bytes per vector). |
-| `--nprobe` | `32` | IVF cells probed at search time. |
-| `--margin` | `0.1` | Shell half-width for adaptive neighborhood. |
-| `--gamma` | `1.0` | Distance decay rate (0 means uniform). |
+| `--dataset` | `dataset/merged_intents_dataset_full.csv` | The CSV or Parquet input. |
+| `--index-dir` | `models/edge_index` | The output directory. |
+| `--model` | `models/granite-97m-onnx` | The encoder directory. The index stores this value. |
+| `--langs` | `en pt es fr it de nl ca gl da eu` | The language codes to keep, separated by spaces. |
+| `--min-count` | `10` | The script drops a label with fewer rows. |
+| `--nlist` | `1024` | The number of IVF cells. |
+| `--pq-m` | `16` | The number of PQ parts of one vector. |
+| `--nprobe` | `32` | The number of IVF cells that a search of the whole index reads. A search that is limited to some skills, as each intent search is, reads 1 cell. |
+| `--k` | `5` | The neighbourhood size of the probability estimate. |
+| `--n` | `4` | The number of skills, and then of labels, that the classifier keeps. |
+| `--gamma` | `1.0` | The decay of the weight with distance. `0` gives equal weights. |
+| `--tau` | `0.5` | The distance at or below which the nearest sentence wins. |
+| `--margin` | `0.1` | The width of the neighbourhood after the nearest sentence. |
+| `--anchor-to-global` | `True` | Measure the neighbourhood from the nearest sentence of the whole index. |
+| `--encoder-file` | `model.onnx` | The ONNX file for CSV input. |
+| `--sanity-only` | `False` | Build nothing. Only check an existing index. |
 
----
+The classifier itself has a `tau` default of 0.05.
+The script has 0.5, which lets the nearest sentence win much more often.
+The command in step 4 sets 0.05.
 
-## Using your custom index
+With fewer than `nlist` × 256 sentences, the index is a flat index without IVF and PQ.
 
-Point `index_dir` at the output directory in `mycroft.conf`:
+## The model path
 
-```json
-{
-  "intents": {
-    "ovos_hierarchical_knn_pipeline": {
-      "index_dir": "/path/to/models/my-index"
-    }
-  }
-}
-```
+The index stores the `--model` value in `meta.pkl`.
+The plugin reads that path on the device.
 
-Or load it directly in Python:
+- An absolute path must exist on the device.
+- A path that starts with `.` is relative to the index directory when the plugin loads it.
+- Another relative path is relative to the working directory of the process.
 
-```python
-from ovos_hierarchical_knn_pipeline.classifier import HierarchicalPairKNNClassifier
+The script loads the encoder also for Parquet input.
+For CSV input, the index records the `--encoder-file` value.
+For Parquet input, the script selects the encoder with the [selection table](encoders.md#selection).
+It records the file name when that encoder is `GraniteEncoder`, and no file name in other cases.
 
-clf = HierarchicalPairKNNClassifier.from_disk("/path/to/models/my-index")
-print(clf.predict(["play some jazz"]))
-```
+To publish an index with its encoder, put the encoder files in the index directory.
+Run the script from that directory, with full paths to the script and the data, `--model .` and `--index-dir .`.
 
----
+The index directory has `index.faiss`, `label_ids.npy`, `class_names.npy`, `class_to_train_ids.pkl` and `meta.pkl`.
 
-## Advanced: diversity and multimodality analysis
+To use the index, set [`index_dir`](configuration.md#settings).
+To download it, upload the directory to a Hugging Face repository and set `hf_repo_id`.
 
-Before building the final index, two analysis scripts can help improve data quality.
+## Analysis scripts
 
-### `create_diverse_subset.py`
-
-Selects the most semantically diverse sentences per label using a greedy farthest-point (maximin) algorithm:
-
-```bash
-python train/create_diverse_subset.py \
-    --input   dataset/intents_encoded.parquet \
-    --output  dataset/intents_diverse.parquet \
-    --max-per-label 200
-```
-
-Use this script to trim very large classes down to a compact, high-coverage subset before building the index.
-
-### `detect_multimodality.py`
-
-Runs k-means sub-clustering within each label to detect semantic islands: labels whose training examples split into distinct groups.
+`train/create_diverse_subset.py` keeps the most different sentences of each label.
+It takes no options.
+It reads `train/output/dataset/encoded_intents_dataset_granite_97m.parquet`.
+It writes `train/output/diverse_subset.csv`, a statistics file and plots.
 
 ```bash
-python train/detect_multimodality.py \
-    --input  dataset/intents_encoded.parquet
+python train/create_diverse_subset.py
 ```
 
-The report identifies labels that may need splitting (for example `timer:set_timer` covers both `"set a timer"` and `"start the countdown"` clusters) or additional examples to bridge the gap.
-
----
-
-## Publishing to HuggingFace
-
-To share your custom index:
+`train/detect_multimodality.py` reports labels whose sentences make separate groups.
+It writes `class_topology_report.csv`, or the file that `--output` names.
 
 ```bash
-pip install huggingface_hub
-huggingface-cli login
-python -c "
-from huggingface_hub import HfApi
-api = HfApi()
-api.upload_folder(
-    folder_path='/path/to/models/my-index',
-    repo_id='your-username/your-index-name',
-    repo_type='model',
-)
-"
+python train/detect_multimodality.py dataset/intents_encoded.parquet --output report.csv
 ```
 
-Then set `hf_repo_id` in `mycroft.conf` to `"your-username/your-index-name"`.
-
 ---
-[← API Reference](api-reference.md) · [Home](index.md) · [Encoders →](encoders.md)
+[← Prev](troubleshooting.md) · [Home](index.md) · [Next →](encoders.md)
