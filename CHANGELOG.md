@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.6a3](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.6a3) (2026-12-25)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.6a2...0.0.6a3)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#14](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/pull/14) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.6a2](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/tree/0.0.6a2) (2026-12-24)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-hierarchical-knn-pipeline/compare/0.0.6a1...0.0.6a2)
