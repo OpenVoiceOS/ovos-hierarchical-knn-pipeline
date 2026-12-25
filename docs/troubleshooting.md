@@ -49,7 +49,9 @@ These are the causes:
 - In an IVF index, a search that is limited to some skills reads 1 cell.
   It can miss a near sentence.
 
-For each of these causes, you can also [train an index](training.md) with `--no-anchor-to-global`.
+For the first cause, you can also [train an index](training.md) with `--no-anchor-to-global`.
+For the second cause, train an index with an `--nlist` value above the number of sentences divided by 256.
+The index is then a flat index, and the search reads all sentences of the searched skills.
 
 `ovos-core` release 2.1.1 does not catch this error, so no later stage gets the utterance.
 `ovos-core` prerelease 2.3.0a1 and later versions log `raised while matching` and continue with the next stage.
